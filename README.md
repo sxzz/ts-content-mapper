@@ -4,13 +4,15 @@
 [![npm downloads][npmx-downloads-src]][npmx-href]
 [![Unit Test][unit-test-src]][unit-test-href]
 
-Type-safe SDK for writing [TypeScript 7 content mappers][typescript-pr]. It
+Type-safe SDK for writing [TypeScript 7 content mappers][typescript-guide]. It
 contains the current protocol types, a UTF-8/UTF-16-aware mapping builder,
-project state management, cancellation, and a ready-to-use server runner.
+project state management, and a ready-to-use server runner.
 
 > [!IMPORTANT]
-> Content mappers require TypeScript 7.1 or newer and `--runExternalCode`. The
-> upstream API is new and may still change.
+> Content mappers require TypeScript 7.1 or newer and `--runExternalCode`.
+
+See TypeScript's [introduction][typescript-intro] and
+[implementation guide][typescript-guide] for how content mappers work.
 
 ## Install
 
@@ -81,6 +83,11 @@ Declare the executable in the mapper package's `package.json`:
   }
 }
 ```
+
+List every compiler option that affects the output in `compilerOptions`.
+`openProject` receives all options either way, but TypeScript only invalidates
+cached results when a listed one changes. Enum options such as `module` and `jsx`
+arrive as numbers, not as the strings written in `tsconfig.json`.
 
 Then a project can opt into the mapper from `tsconfig.json`:
 
@@ -182,6 +189,24 @@ runContentMapper<Options, ProjectState>({
 For a package that declares `dynamicConfig: true`, return a stable
 `configIdentity` plus any absolute `watchedFiles` from `openProject`.
 
+`openProject` and its `project` result are required whenever the project state
+type does not include `undefined`.
+
+## Process behavior
+
+By default `runContentMapper` talks to TypeScript over stdin and stdout:
+
+- Do not write anything else to stdout. `console.log` corrupts the protocol and
+  makes the request fail; use `console.error` for debugging instead.
+- Errors thrown by a handler are logged to stderr with their stack. TypeScript
+  itself only reports that the request failed.
+- Timers, file watchers and other open handles keep the process alive if
+  TypeScript is killed. Mappers that use them should release them when
+  `process.stdin` emits `end`.
+
+Set the `TS_CONTENT_MAPPER_DEBUG` environment variable when running `tsc` to see
+the mapper's stderr and the messages exchanged.
+
 ## Protocol exports
 
 The package exports the full wire model, including:
@@ -211,4 +236,5 @@ The package exports the full wire model, including:
 [npmx-href]: https://npmx.dev/ts-content-mapper
 [unit-test-src]: https://github.com/sxzz/ts-content-mapper/actions/workflows/unit-test.yml/badge.svg
 [unit-test-href]: https://github.com/sxzz/ts-content-mapper/actions/workflows/unit-test.yml
-[typescript-pr]: https://github.com/microsoft/TypeScript/pull/63936
+[typescript-intro]: https://github.com/microsoft/TypeScript/blob/main/docs/content_mappers/intro_content_mappers.md
+[typescript-guide]: https://github.com/microsoft/TypeScript/blob/main/docs/content_mappers/impl_content_mappers.md

@@ -20,7 +20,11 @@ export interface OpenProjectParams<Options = Record<string, unknown>> {
   projectHandle: string
   /** Options from this mapper's entry in `contentMappers`. */
   options?: Options
-  /** Effective options named by the mapper package's manifest. */
+  /**
+   * All effective compiler options, with enums such as `module` and `jsx` as
+   * numbers. Every option that affects the output must also be declared in
+   * {@link ContentMapperManifest.compilerOptions}.
+   */
   compilerOptions: Record<string, unknown>
 }
 
@@ -161,6 +165,10 @@ export interface ContentMapperManifest {
   exec: [command: string, ...arguments_: string[]]
   /** Default file extensions, used when a project's entry omits `extensions`. */
   extensions?: string[]
+  /**
+   * Compiler options that affect the output. TypeScript only uses this list to
+   * invalidate cached results; it does not filter what `openProject` receives.
+   */
   compilerOptions?: string[]
   dynamicConfig?: boolean
   /**

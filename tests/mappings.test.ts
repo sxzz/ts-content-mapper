@@ -86,6 +86,18 @@ describe('MappedCodeBuilder', () => {
     ).toEqual({ text: '', extension: '.ts', diagnosticDirectives })
   })
 
+  test('converts every UTF-8 source position like stringIndexToPosition', () => {
+    const text = 'aé文🥟\u{D83E}b🥟'
+    const builder = new MappedCodeBuilder(text, { positionEncoding: 'utf-8' })
+    const indices = [0, 1, 2, 3, 5, 6, 7, 9]
+    for (const index of indices) builder.appendAnchored('x', index)
+
+    expect(builder.build('.ts').mappings!.map((mapping) => mapping[2])).toEqual(
+      indices.map((index) => stringIndexToPosition(text, index, 'utf-8')),
+    )
+    expect(() => builder.appendAnchored('x', 4)).toThrow(RangeError)
+  })
+
   test('rejects invalid source ranges', () => {
     const builder = new MappedCodeBuilder('source')
 
