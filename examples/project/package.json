@@ -9,6 +9,6 @@
     "demo-content-mapper": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "next"
+    "typescript": "^7.1.2"
   }
 }

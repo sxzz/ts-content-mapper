@@ -51,7 +51,15 @@ export interface TransformParams {
 }
 
 export type VirtualExtension =
-  '.js' | '.jsx' | '.mjs' | '.cjs' | '.ts' | '.tsx' | '.mts' | '.cts' | '.json'
+  | '.js'
+  | '.jsx'
+  | '.mjs'
+  | '.cjs'
+  | '.ts'
+  | '.tsx'
+  | '.mts'
+  | '.cts'
+  | '.json'
 
 /** How positions inside one mapped segment relate to its original span. */
 export const SpanMapKind = {

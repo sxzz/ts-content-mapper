@@ -9,8 +9,8 @@ contains the current protocol types, a UTF-8/UTF-16-aware mapping builder,
 project state management, cancellation, and a ready-to-use server runner.
 
 > [!IMPORTANT]
-> Content mappers currently require TypeScript 7.1 nightly or newer and
-> `--runExternalCode`. The upstream API is new and may still change.
+> Content mappers require TypeScript 7.1 or newer and `--runExternalCode`. The
+> upstream API is new and may still change.
 
 ## Install
 

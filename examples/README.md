@@ -10,5 +10,5 @@ pnpm --filter demo-content-mapper-example check
 ```
 
 To try it in VS Code, open `examples/project` as a trusted workspace and install
-the recommended TypeScript Native Preview extension. Open `src/index.ts` first,
+the recommended TypeScript 7 extension. Open `src/index.ts` first,
 then use hover or go-to-definition on values imported from `counter.demo`.
