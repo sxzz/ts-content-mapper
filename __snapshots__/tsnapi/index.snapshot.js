@@ -8,6 +8,7 @@ export class MappedCodeBuilder {
   chunks
   mappings
   virtualPosition
+  utf8Offsets
   constructor(_, _) {}
   get length() {}
   get text() {}
@@ -18,6 +19,7 @@ export class MappedCodeBuilder {
   appendAnchored(_, _, _) {}
   appendMapped(_, _, _, _) {}
   build(_, _) {}
+  originalPosition(_) {}
   appendText(_) {}
   pushMapping(_) {}
 }

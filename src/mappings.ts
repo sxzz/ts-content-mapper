@@ -53,6 +53,7 @@ export class MappedCodeBuilder {
   #chunks: string[] = []
   #mappings: SpanMapping[] = []
   #virtualPosition = 0
+  #utf8Offsets: Uint32Array | undefined
 
   constructor(originalText: string, options: MappedCodeBuilderOptions = {}) {
     this.originalText = originalText
@@ -136,16 +137,8 @@ export class MappedCodeBuilder {
     const features = options.features ?? SpanMapFeature.All
     const virtualStart = this.#virtualPosition
     const virtualLength = encodedLength(text, this.positionEncoding)
-    const encodedOriginalStart = stringIndexToPosition(
-      this.originalText,
-      originalStart,
-      this.positionEncoding,
-    )
-    const encodedOriginalEnd = stringIndexToPosition(
-      this.originalText,
-      originalEnd,
-      this.positionEncoding,
-    )
+    const encodedOriginalStart = this.#originalPosition(originalStart)
+    const encodedOriginalEnd = this.#originalPosition(originalEnd)
 
     if (
       kind === SpanMapKind.Verbatim &&
@@ -190,6 +183,13 @@ export class MappedCodeBuilder {
     }
   }
 
+  /** Expects an index already checked by `assertSourceRange`. */
+  #originalPosition(index: number): number {
+    if (this.positionEncoding === 'utf-16') return index
+    this.#utf8Offsets ??= computeUtf8Offsets(this.originalText)
+    return this.#utf8Offsets[index]!
+  }
+
   #appendText(text: string): void {
     this.#chunks.push(text)
     this.#virtualPosition += encodedLength(text, this.positionEncoding)
@@ -221,6 +221,28 @@ export class MappedCodeBuilder {
             features,
           ]
   }
+}
+
+/**
+ * UTF-8 offset of every string index, so that each mapping does not have to
+ * re-encode the source from its start.
+ */
+function computeUtf8Offsets(text: string): Uint32Array {
+  const offsets = new Uint32Array(text.length + 1)
+  let position = 0
+  for (let index = 0; index < text.length; index++) {
+    offsets[index] = position
+    const codePoint = text.codePointAt(index)!
+    if (codePoint < 0x80) position += 1
+    else if (codePoint < 0x800) position += 2
+    else if (codePoint < 0x10000) position += 3
+    else {
+      position += 4
+      index++
+    }
+  }
+  offsets[text.length] = position
+  return offsets
 }
 
 function canMergeVerbatim(a: SpanMapping, b: SpanMapping): boolean {

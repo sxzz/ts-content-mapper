@@ -10,13 +10,6 @@ export interface ContentMapperContext {
   locale?: string;
   signal: AbortSignal;
 }
-export interface ContentMapperDefinition<Options = Record<string, unknown>, Project = undefined> {
-  diagnosticSource: string;
-  positionEncoding?: PositionEncoding;
-  openProject?: (_: OpenProjectParams<Options>, _: ContentMapperContext) => Awaitable<OpenProjectHandlerResult<Project>>;
-  transform: (_: TransformParams, _: ProjectContext<Project, Options>) => Awaitable<TransformResult>;
-  closeProject?: (_: CloseProjectParams, _: ProjectContext<Project, Options>) => Awaitable<void>;
-}
 export interface ContentMapperDiagnostic {
   messageText: string;
   start: number;
@@ -94,6 +87,9 @@ export interface UnusedExpectDirectiveDiagnostic {
 // #endregion
 
 // #region Types
+export type ContentMapperDefinition<Options = Record<string, unknown>, Project = undefined> = ContentMapperHandlers<Options, Project> & RequireForProject<Project, {
+  openProject: OpenProjectHandler<Options, Project>;
+}>;
 export type DiagnosticDirectivePolicy = (typeof DiagnosticDirectivePolicy)[keyof typeof DiagnosticDirectivePolicy];
 export type MappedDiagnosticDirective = readonly [originalStart: number, originalLength: number, virtualStart: number, virtualEnd: number, policy: DiagnosticDirectivePolicy, unusedExpectDirectiveIndex?: number];
 export type PositionEncoding = "utf-8" | "utf-16";
@@ -168,11 +164,16 @@ interface AppendMappedOptions {
   kind?: SpanMapKind;
   features?: SpanMapFeatures;
 }
-type Awaitable<Value> = Value | PromiseLike<Value>;
 interface BuildMappedOutputOptions {
   diagnosticDirectives?: DiagnosticDirectives;
 }
-type OpenProjectHandlerResult<Project> = OpenProjectResult & {
-  project?: Project;
-};
+interface ContentMapperHandlers<Options, Project> {
+  diagnosticSource: string;
+  positionEncoding?: PositionEncoding;
+  openProject?: OpenProjectHandler<Options, Project>;
+  transform: (_: TransformParams, _: ProjectContext<Project, Options>) => Awaitable<TransformResult>;
+  closeProject?: (_: CloseProjectParams, _: ProjectContext<Project, Options>) => Awaitable<void>;
+}
+type OpenProjectHandler<Options, Project> = (_: OpenProjectParams<Options>, _: ContentMapperContext) => Awaitable<OpenProjectHandlerResult<Project>>;
+type RequireForProject<Project, Requirement> = undefined extends Project ? unknown : Requirement;
 // #endregion

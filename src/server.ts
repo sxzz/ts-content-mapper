@@ -22,6 +22,7 @@ type Awaitable<Value> = Value | PromiseLike<Value>
 export interface ContentMapperContext {
   positionEncoding: PositionEncoding
   locale?: string
+  /** Aborted when the host cancels the request. TypeScript 7.1 never does. */
   signal: AbortSignal
 }
 
@@ -33,22 +34,26 @@ export interface ProjectContext<
   openProjectParams: OpenProjectParams<Options>
 }
 
+/** Applies `Requirement` unless `Project` may be `undefined`. */
+type RequireForProject<Project, Requirement> = undefined extends Project
+  ? unknown
+  : Requirement
+
 type OpenProjectHandlerResult<Project> = OpenProjectResult & {
   /** Mapper-owned state; never sent over JSON-RPC. */
   project?: Project
-}
+} & RequireForProject<Project, { project: Project }>
 
-export interface ContentMapperDefinition<
-  Options = Record<string, unknown>,
-  Project = undefined,
-> {
+type OpenProjectHandler<Options, Project> = (
+  params: OpenProjectParams<Options>,
+  context: ContentMapperContext,
+) => Awaitable<OpenProjectHandlerResult<Project>>
+
+interface ContentMapperHandlers<Options, Project> {
   diagnosticSource: string
   /** Defaults to UTF-16. Choose UTF-8 for byte-offset based transformers. */
   positionEncoding?: PositionEncoding
-  openProject?: (
-    params: OpenProjectParams<Options>,
-    context: ContentMapperContext,
-  ) => Awaitable<OpenProjectHandlerResult<Project>>
+  openProject?: OpenProjectHandler<Options, Project>
   transform: (
     params: TransformParams,
     context: ProjectContext<Project, Options>,
@@ -59,8 +64,23 @@ export interface ContentMapperDefinition<
   ) => Awaitable<void>
 }
 
+/**
+ * `openProject` and the `project` it returns are required unless `Project` may
+ * be `undefined`.
+ */
+export type ContentMapperDefinition<
+  Options = Record<string, unknown>,
+  Project = undefined,
+> = ContentMapperHandlers<Options, Project> &
+  RequireForProject<
+    Project,
+    { openProject: OpenProjectHandler<Options, Project> }
+  >
+
 export interface RunContentMapperOptions {
+  /** Defaults to stdin. */
   input?: NodeJS.ReadableStream
+  /** Defaults to stdout, which must then not be written to by anything else. */
   output?: NodeJS.WritableStream
 }
 
@@ -117,11 +137,12 @@ export function runContentMapper<
   })
 
   connection.onRequest(openProjectRequest, (params, token) =>
-    withCancellation(token, async (signal) => {
+    handleRequest('openProject', token, async (signal) => {
       const context = createContext(requireSession(session), signal)
-      const handled = definition.openProject
-        ? await definition.openProject(params, context)
-        : {}
+      const handled: OpenProjectResult & { project?: Project } =
+        definition.openProject
+          ? await definition.openProject(params, context)
+          : {}
       const { project, ...result } = handled
       projects.set(params.projectHandle, {
         project: project as Project,
@@ -132,7 +153,7 @@ export function runContentMapper<
   )
 
   connection.onRequest(transformRequest, (params, token) =>
-    withCancellation(token, (signal) => {
+    handleRequest('transform', token, (signal) => {
       const entry = requireProject(projects, params.projectHandle)
       return definition.transform(
         params,
@@ -142,7 +163,7 @@ export function runContentMapper<
   )
 
   connection.onRequest(closeProjectRequest, (params, token) =>
-    withCancellation(token, async (signal) => {
+    handleRequest('closeProject', token, async (signal) => {
       const entry = requireProject(projects, params.projectHandle)
       try {
         await definition.closeProject?.(
@@ -230,7 +251,8 @@ function createProjectContext<Options, Project>(
   }
 }
 
-async function withCancellation<Result>(
+async function handleRequest<Result>(
+  method: string,
   token: CancellationToken,
   operation: (signal: AbortSignal) => Awaitable<Result>,
 ): Promise<Result> {
@@ -239,6 +261,12 @@ async function withCancellation<Result>(
   const cancellation = token.onCancellationRequested(() => controller.abort())
   try {
     return await operation(controller.signal)
+  } catch (error) {
+    // TypeScript only reports that the request failed, so keep the stack.
+    if (!(error instanceof ResponseError) && !controller.signal.aborted) {
+      console.error(`Content mapper request "${method}" failed:`, error)
+    }
+    throw error
   } finally {
     cancellation.dispose()
   }

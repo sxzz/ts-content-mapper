@@ -160,6 +160,41 @@ test('rejects requests for uninitialized sessions and unknown projects', async (
   })
 })
 
+test('logs handler errors with their stack', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const error = new Error('boom')
+  try {
+    await withMapper(
+      {
+        diagnosticSource: 'demo',
+        transform() {
+          throw error
+        },
+      },
+      async (client) => {
+        await client.sendRequest('initialize', {
+          positionEncodings: ['utf-16'],
+        })
+        await expect(
+          client.sendRequest('transform', transformParams),
+        ).rejects.toThrow(/Unknown project handle/)
+        expect(log).not.toHaveBeenCalled()
+
+        await client.sendRequest('openProject', openProjectParams)
+        await expect(
+          client.sendRequest('transform', transformParams),
+        ).rejects.toThrow(/boom/)
+        expect(log).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining('"transform"'),
+          error,
+        )
+      },
+    )
+  } finally {
+    log.mockRestore()
+  }
+})
+
 test('aborts the signal when the client cancels a request', async () => {
   const started = deferred()
   const aborted = deferred()
