@@ -74,6 +74,7 @@ Declare the executable in the mapper package's `package.json`:
   "typescript": {
     "contentMapper": {
       "exec": ["node", "dist/server.js"],
+      "extensions": [".demo"],
       "compilerOptions": [],
       "dynamicConfig": false
     }
@@ -94,6 +95,14 @@ Then a project can opt into the mapper from `tsconfig.json`:
   "include": ["src"],
 }
 ```
+
+The project's `extensions` can be omitted to use the defaults from the mapper's
+manifest.
+
+If another tool emits the mapped files under a different extension, declare it
+in the manifest with `outputExtensions`, for example `{ ".demo": ".js" }`.
+TypeScript then emits `counter.d.ts` instead of `counter.d.demo.ts`. Consuming
+projects must enable `rewriteRelativeImportExtensions`.
 
 Run TypeScript with permission to start the mapper process:
 

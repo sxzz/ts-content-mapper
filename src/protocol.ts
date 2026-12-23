@@ -159,6 +159,14 @@ export interface TransformResult extends MappedOutput {
 /** `package.json#typescript.contentMapper` consumed by TypeScript. */
 export interface ContentMapperManifest {
   exec: [command: string, ...arguments_: string[]]
+  /** Default file extensions, used when a project's entry omits `extensions`. */
+  extensions?: string[]
   compilerOptions?: string[]
   dynamicConfig?: boolean
+  /**
+   * Maps source extensions to the extensions another tool emits, such as
+   * `{ '.gts': '.js' }`. Determines declaration file names; consuming projects
+   * must enable `rewriteRelativeImportExtensions`.
+   */
+  outputExtensions?: Record<string, string>
 }

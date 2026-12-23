@@ -25,8 +25,10 @@ export interface ContentMapperDiagnostic {
 }
 export interface ContentMapperManifest {
   exec: [command: string, ...arguments_: string[]];
+  extensions?: string[];
   compilerOptions?: string[];
   dynamicConfig?: boolean;
+  outputExtensions?: Record<string, string>;
 }
 export interface DiagnosticDirectives {
   unusedExpectDirectiveDiagnostics: UnusedExpectDirectiveDiagnostic[];
